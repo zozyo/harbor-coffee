@@ -1,7 +1,7 @@
 // Drawing only: the world's state in, pixels out. The 1280x720 logical field is scaled to fit the
 // window and centred. Flat shapes and canvas text; nothing here changes the state.
 import {
-  BUILDINGS, C, DAY_SECONDS, FIELD, FONT, GRID, GRID_H, GRID_W, HUD_H, MENU_H, MENU_Y, MONEY_ANCHOR,
+  BUILDINGS, C, DAY_SECONDS, FIELD, FONT, GRID, GRID_W, HUD_H, MENU_H, MENU_Y, MONEY_ANCHOR,
   STOCK, STOCK_PACK, WEATHER,
 } from './config.js';
 import { MOOD, PHASE, TILE, dayName } from './world.js';
@@ -10,7 +10,7 @@ export const LAYOUT = {
   ledger: { x: 12, y: 158, w: 248, h: 286 },
   shop: { x: 1020, y: 158, w: 248, h: 356 },
   menu: { x: 0, y: MENU_Y, w: FIELD.width, h: MENU_H },
-  card: { w: 168, h: 86, gap: 8, x: 24, y: MENU_Y + 12 },
+  card: { w: 168, h: 78, gap: 8, x: 24, y: MENU_Y + 8 },
   stockButtons: [],
   hireButton: { x: 1032, y: 366, w: 224, h: 36 },
   upgradeButton: { x: 1032, y: 296, w: 224, h: 38 },
@@ -76,9 +76,9 @@ export function createRenderer(canvas) {
 
   function drawSand() {
     // the shore outside the lot: a shade darker so the lot reads as the buildable ground
-    ctx.fillStyle = '#dcc48c';
+    ctx.fillStyle = '#d9bd80';
     ctx.fillRect(0, 152, FIELD.width, FIELD.height - 152);
-    ctx.fillStyle = 'rgba(180,150,100,0.28)';
+    ctx.fillStyle = 'rgba(176,142,88,0.30)';
     for (let i = 0; i < 30; i += 1) {
       const x = (i * 271) % FIELD.width;
       const y = 178 + ((i * 97) % 420);
@@ -225,43 +225,109 @@ export function createRenderer(canvas) {
   }
 
   function drawLot() {
-    // the lot's own deck: lighter sand, clearly bounded, the boardwalk row left to drawBoardwalk
+    const lotH = GRID.boardRow * GRID.tile;
+    // the lot's own deck: a raised wooden platform with lighter sand on top
+    ctx.save();
+    ctx.shadowColor = 'rgba(60,44,24,0.4)';
+    ctx.shadowBlur = 20;
+    ctx.shadowOffsetY = 7;
+    ctx.fillStyle = C.wood;
+    ctx.fillRect(GRID.x - 9, GRID.y - 9, GRID_W + 18, lotH + 18);
+    ctx.restore();
     ctx.fillStyle = C.sand;
-    ctx.fillRect(GRID.x, GRID.y, GRID_W, GRID.boardRow * GRID.tile);
+    ctx.fillRect(GRID.x, GRID.y, GRID_W, lotH);
+
     for (const tile of state.tiles) {
-      if (tile.kind === TILE.BOARD || tile.kind === TILE.BUILD) continue;
+      if (tile.row === GRID.boardRow) continue;
       const x = GRID.x + tile.col * GRID.tile;
       const y = GRID.y + tile.row * GRID.tile;
-      // a faint checker so the grid reads at a glance
-      if ((tile.col + tile.row) % 2 === 0) {
-        ctx.fillStyle = 'rgba(255,252,242,0.38)';
-        ctx.fillRect(x, y, GRID.tile, GRID.tile);
-      }
-      ctx.strokeStyle = 'rgba(140,108,64,0.55)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + 0.5, GRID.tile - 1, GRID.tile - 1);
-      // a small corner tick marks each free slot
-      ctx.strokeStyle = 'rgba(140,108,64,0.7)';
+      if (tile.building) continue;
+      // a free plot: warm sand with a dashed outline and a faint plus
+      ctx.fillStyle = (tile.col + tile.row) % 2 === 0 ? 'rgba(255,250,232,0.55)' : 'rgba(206,176,120,0.22)';
+      ctx.fillRect(x + 3, y + 3, GRID.tile - 6, GRID.tile - 6);
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = 'rgba(150,116,64,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 5.5, y + 5.5, GRID.tile - 11, GRID.tile - 11);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(160,126,72,0.42)';
+      ctx.lineWidth = 2;
+      const cx = x + GRID.tile / 2;
+      const cy = y + GRID.tile / 2;
       ctx.beginPath();
-      ctx.moveTo(x + 9, y + 16);
-      ctx.lineTo(x + 9, y + 9);
-      ctx.lineTo(x + 16, y + 9);
+      ctx.moveTo(cx - 7, cy);
+      ctx.lineTo(cx + 7, cy);
+      ctx.moveTo(cx, cy - 7);
+      ctx.lineTo(cx, cy + 7);
       ctx.stroke();
     }
-    ctx.strokeStyle = C.woodDark;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(GRID.x - 2, GRID.y - 2, GRID_W + 4, GRID_H + 4);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(GRID.x + 1, GRID.y + 1, GRID_W - 2, GRID_H - 2);
+    // plank kerb
+    ctx.fillStyle = C.woodDark;
+    ctx.fillRect(GRID.x - 9, GRID.y - 9, GRID_W + 18, 3);
+    ctx.fillRect(GRID.x - 9, GRID.y - 9, 3, lotH + 18);
+    ctx.fillRect(GRID.x + GRID_W + 6, GRID.y - 9, 3, lotH + 18);
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(GRID.x - 9, GRID.y - 9, GRID_W + 18, 1);
+  }
+
+  /** The strip between the lot and the bottom edge: dunes, grass and beach clutter. */
+  function drawForeground(t) {
+    const top = GRID.y + GRID.boardRow * GRID.tile + GRID.tile;
+    ctx.fillStyle = '#dcc084';
+    ctx.fillRect(0, top, FIELD.width, FIELD.height - top);
+    ctx.fillStyle = '#d2b273';
+    ctx.beginPath();
+    ctx.moveTo(0, top + 30);
+    for (let x = 0; x <= FIELD.width; x += 60) {
+      ctx.quadraticCurveTo(x + 30, top + 12 + Math.sin(x * 0.02) * 10, x + 60, top + 30);
+    }
+    ctx.lineTo(FIELD.width, FIELD.height);
+    ctx.lineTo(0, FIELD.height);
+    ctx.closePath();
+    ctx.fill();
+    // beach grass, swaying
+    for (let i = 0; i < 30; i += 1) {
+      const x = (i * 137 + 41) % FIELD.width;
+      const y = top + 20 + ((i * 53) % 32);
+      ctx.strokeStyle = 'rgba(122,142,84,0.75)';
+      ctx.lineWidth = 2;
+      for (let b = 0; b < 3; b += 1) {
+        ctx.beginPath();
+        ctx.moveTo(x + b * 3, y);
+        ctx.quadraticCurveTo(x + b * 3 - 4 + Math.sin(t * 1.4 + i) * 2, y - 9, x + b * 3 - 8 + b * 2, y - 17);
+        ctx.stroke();
+      }
+    }
+    // shells, pebbles and a starfish
+    for (let i = 0; i < 16; i += 1) {
+      const x = (i * 211 + 90) % FIELD.width;
+      const y = top + 26 + ((i * 71) % 58);
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(232,115,74,0.8)' : 'rgba(255,250,240,0.85)';
+      ctx.beginPath();
+      ctx.arc(x, y, 2.5 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const sx = 1100;
+    const sy = top + 54;
+    ctx.fillStyle = 'rgba(232,115,74,0.85)';
+    for (let i = 0; i < 5; i += 1) {
+      const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath();
+      ctx.ellipse(sx + Math.cos(a) * 9, sy + Math.sin(a) * 9, 8, 3.2, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // ---- buildings ----
 
   function shadow(x, y, w, h) {
-    ctx.fillStyle = C.shadow;
+    ctx.fillStyle = 'rgba(30,43,49,0.22)';
+    roundRect(x + 3, y + 6, w - 6, h - 8, 8);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(30,43,49,0.14)';
     ctx.beginPath();
-    ctx.ellipse(x + w / 2, y + h - 5, w * 0.44, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + w / 2, y + h - 3, w * 0.46, 6, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -276,153 +342,290 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawEspresso(b, x, y, w, h) {
-    ctx.fillStyle = C.woodLight;
-    roundRect(x + 6, y + 24, w - 12, h - 32, 4);
+  // Each building is a front elevation on a small deck: a wall, a roof of its own shape and a
+  // signature prop, so the seven silhouettes read apart at a glance.
+
+  function deck(x, y, w, h) {
+    ctx.fillStyle = 'rgba(125,79,40,0.22)';
+    roundRect(x + 4, y + h - 12, w - 8, 12, 3);
     ctx.fill();
-    ctx.fillStyle = C.woodDark;
-    ctx.fillRect(x + 6, y + h - 10, w - 12, 8);
+    ctx.fillStyle = C.wood;
+    roundRect(x + 4, y + h - 14, w - 8, 10, 3);
+    ctx.fill();
+  }
+
+  function wall(x, y, w, h, color, trim) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = trim;
+    ctx.fillRect(x, y, w, 4);
+    ctx.fillRect(x, y + h - 4, w, 4);
+  }
+
+  function window_(x, y, w, h) {
     ctx.fillStyle = '#f6e6c8';
-    ctx.fillRect(x + 16, y + 38, w - 32, 18);
-    ctx.fillStyle = '#6b4a34';
-    ctx.fillRect(x + 20, y + 42, w - 40, 10);
-    awning(x + 4, y + 18, w - 8, b.def.hue, C.white);
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = C.woodDark;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.beginPath();
+    ctx.moveTo(x + w / 2, y);
+    ctx.lineTo(x + w / 2, y + h);
+    ctx.moveTo(x, y + h / 2);
+    ctx.lineTo(x + w, y + h / 2);
+    ctx.stroke();
+  }
+
+  function drawEspresso(b, x, y, w, h) {
+    const wallH = h - 26;
+    deck(x, y, w, h);
+    wall(x + 8, y + 20, w - 16, wallH - 4, '#f2e2c4', b.def.hue);
+    // striped awning over the counter
+    awning(x + 4, y + 16, w - 8, b.def.hue, C.white);
+    // serving window with a barista
+    ctx.fillStyle = '#5a3a22';
+    ctx.fillRect(x + 18, y + 40, w - 36, 22);
+    ctx.fillStyle = '#f0c9a4';
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + 52, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2f3c44';
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + 50, 6.5, Math.PI, 0);
+    ctx.fill();
+    // espresso machine on the counter
+    ctx.fillStyle = '#b9c4c8';
+    roundRect(x + 18, y + 64, 26, 14, 3);
+    ctx.fill();
+    ctx.fillStyle = C.coralDark;
+    ctx.fillRect(x + 22, y + 68, 6, 4);
+    // steam
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 2;
     for (let i = 0; i < 2; i += 1) {
       ctx.beginPath();
-      ctx.moveTo(x + w / 2 - 6 + i * 12, y + 14);
-      ctx.quadraticCurveTo(x + w / 2 - 10 + i * 12, y + 7, x + w / 2 - 4 + i * 12, y + 1);
+      ctx.moveTo(x + 26 + i * 10, y + 62);
+      ctx.quadraticCurveTo(x + 22 + i * 10, y + 54, x + 30 + i * 10, y + 46);
       ctx.stroke();
     }
-    ctx.fillStyle = b.def.hue;
-    ctx.fillRect(x + 6, y + 24, 5, h - 32);
+    // sign board
+    ctx.fillStyle = C.woodDark;
+    roundRect(x + 14, y + 4, w - 28, 14, 3);
+    ctx.fill();
+    text('ESPRESSO', x + w / 2, y + 15, 8, C.paper, 'center', '700');
   }
 
   function drawPastry(b, x, y, w, h) {
-    ctx.fillStyle = '#f3e3c4';
-    roundRect(x + 9, y + 32, w - 18, h - 42, 5);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    roundRect(x + 13, y + 36, w - 26, 14, 4);
+    const wallH = h - 24;
+    deck(x, y, w, h);
+    wall(x + 8, y + 22, w - 16, wallH - 6, '#f7ecd7', b.def.hue);
+    // glass case
+    ctx.fillStyle = '#dff0f2';
+    roundRect(x + 14, y + 34, w - 28, 26, 3);
     ctx.fill();
     ctx.strokeStyle = C.woodDark;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 13, y + 36, w - 26, 14);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.fillStyle = b.def.hue;
-    ctx.beginPath();
-    ctx.arc(x + w / 2, y + 43, 6, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = C.wood;
-    ctx.fillRect(x + 9, y + 32, w - 18, 5);
-    awning(x + 11, y + 22, w - 22, b.def.hue, '#fff3d6');
+    for (let i = 0; i < 3; i += 1) {
+      ctx.beginPath();
+      ctx.arc(x + 24 + i * 14, y + 52, 5, Math.PI, 0);
+      ctx.fill();
+    }
+    // scalloped awning
+    awning(x + 10, y + 18, w - 20, '#fff3d6', b.def.hue);
+    text('PASTRY', x + w / 2, y + 16, 7, C.woodDark, 'center', '700');
   }
 
   function drawColdBrew(b, x, y, w, h) {
-    ctx.fillStyle = '#b9c4c8';
-    roundRect(x + w / 2 - 20, y + 12, 40, h - 26, 8);
-    ctx.fill();
-    ctx.fillStyle = b.def.hue;
-    roundRect(x + w / 2 - 15, y + 24, 30, h - 44, 6);
-    ctx.fill();
-    ctx.fillStyle = '#7d8b90';
-    ctx.fillRect(x + w / 2 - 3, y + h - 20, 6, 12);
+    const wallH = h - 26;
+    deck(x, y, w, h);
+    wall(x + 10, y + 24, w - 20, wallH - 6, '#e8eef0', '#9fb4bb');
+    // three taps on a board
     ctx.fillStyle = C.woodDark;
-    ctx.fillRect(x + w / 2 - 16, y + 8, 32, 6);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath();
-    ctx.arc(x + w / 2, y + 6, 3, 0, Math.PI * 2);
+    ctx.fillRect(x + 16, y + 34, w - 32, 8);
+    for (let i = 0; i < 3; i += 1) {
+      const tx = x + 24 + i * ((w - 48) / 2);
+      ctx.fillStyle = '#7d8b90';
+      ctx.fillRect(tx, y + 42, 4, 10);
+      ctx.fillStyle = b.def.hue;
+      ctx.beginPath();
+      ctx.arc(tx + 2, y + 56, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // keg
+    ctx.fillStyle = '#8d9aa0';
+    roundRect(x + w / 2 - 14, y + 62, 28, 20, 5);
+    ctx.fill();
+    ctx.fillStyle = '#5f6d73';
+    ctx.fillRect(x + w / 2 - 14, y + 68, 28, 3);
+    // flat roof with a tank
+    ctx.fillStyle = '#9fb4bb';
+    ctx.fillRect(x + 6, y + 18, w - 12, 8);
+    ctx.fillStyle = '#c7d4d8';
+    roundRect(x + w - 34, y + 4, 22, 16, 4);
     ctx.fill();
   }
 
   function drawSeating(b, x, y, w, h) {
-    ctx.fillStyle = C.wood;
-    ctx.fillRect(x + 12, y + h - 26, w - 24, 4);
-    ctx.fillRect(x + 18, y + h - 22, 4, 16);
-    ctx.fillRect(x + w - 22, y + h - 22, 4, 16);
-    ctx.fillStyle = C.coral;
-    ctx.fillRect(x + 14, y + h - 40, 8, 14);
-    ctx.fillRect(x + w - 22, y + h - 40, 8, 14);
+    deck(x, y, w, h);
+    // a bench against the wall and a small round table
     ctx.fillStyle = C.woodDark;
-    ctx.fillRect(x + w / 2 - 1, y + 12, 3, h - 36);
+    ctx.fillRect(x + 8, y + 26, 26, 4);
+    ctx.fillRect(x + 8, y + 34, 26, 4);
+    ctx.fillRect(x + 10, y + 30, 3, 16);
+    ctx.fillRect(x + 29, y + 30, 3, 16);
     ctx.fillStyle = b.def.hue;
+    ctx.fillRect(x + 8, y + 22, 26, 4);
+    // table with two stools
+    const tx = x + w - 34;
+    ctx.fillStyle = C.wood;
     ctx.beginPath();
-    ctx.moveTo(x + w / 2, y + 4);
-    ctx.lineTo(x + w / 2 + 26, y + 22);
-    ctx.lineTo(x + w / 2 - 26, y + 22);
-    ctx.closePath();
+    ctx.ellipse(tx, y + 44, 14, 5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#f6e6c8';
+    ctx.fillStyle = C.woodDark;
+    ctx.fillRect(tx - 2, y + 44, 4, 14);
+    ctx.fillStyle = C.coral;
     ctx.beginPath();
-    ctx.moveTo(x + w / 2, y + 4);
-    ctx.lineTo(x + w / 2 + 9, y + 22);
-    ctx.lineTo(x + w / 2 - 9, y + 22);
-    ctx.closePath();
+    ctx.arc(tx - 18, y + 50, 5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.beginPath();
+    ctx.arc(tx + 18, y + 50, 5, 0, Math.PI * 2);
+    ctx.fill();
+    // a cup on the table
+    ctx.fillStyle = C.paper;
+    ctx.beginPath();
+    ctx.arc(tx, y + 41, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    // a potted plant
+    ctx.fillStyle = '#3f8f5a';
+    ctx.beginPath();
+    ctx.arc(x + w - 16, y + 26, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = C.coral;
+    ctx.fillRect(x + w - 21, y + 32, 10, 9);
   }
 
   function drawTerrace(b, x, y, w, h) {
-    ctx.fillStyle = '#c9b48a';
-    ctx.fillRect(x + 4, y + h - 22, w - 8, 18);
-    ctx.fillStyle = C.woodDark;
-    for (let i = 0; i < 4; i += 1) ctx.fillRect(x + 8 + i * ((w - 20) / 3), y + h - 44, 4, 22);
-    ctx.fillRect(x + 4, y + h - 46, w - 8, 4);
+    deck(x, y, w, h);
+    // railing
+    ctx.strokeStyle = C.woodDark;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y + 26);
+    ctx.lineTo(x + w - 4, y + 26);
+    ctx.stroke();
+    for (let i = 0; i <= 6; i += 1) {
+      const px = x + 6 + (i * (w - 12)) / 6;
+      ctx.beginPath();
+      ctx.moveTo(px, y + 26);
+      ctx.lineTo(px, y + h - 16);
+      ctx.stroke();
+    }
+    // three parasols with tables
     for (let i = 0; i < 3; i += 1) {
-      const cx = x + w * (0.22 + i * 0.28);
-      ctx.fillStyle = C.wood;
-      ctx.fillRect(cx - 12, y + h - 32, 24, 3);
-      ctx.fillRect(cx - 1, y + h - 32, 3, 12);
+      const tx = x + 26 + i * ((w - 52) / 2);
       ctx.fillStyle = i === 1 ? C.green : C.coral;
       ctx.beginPath();
-      ctx.moveTo(cx, y + 6);
-      ctx.lineTo(cx + 20, y + 26);
-      ctx.lineTo(cx - 20, y + 26);
+      ctx.moveTo(tx, y + 14);
+      ctx.lineTo(tx + 22, y + 34);
+      ctx.lineTo(tx - 22, y + 34);
       ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = C.white;
+      ctx.beginPath();
+      ctx.moveTo(tx, y + 14);
+      ctx.lineTo(tx + 7, y + 34);
+      ctx.lineTo(tx - 7, y + 34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = C.woodDark;
+      ctx.fillRect(tx - 1, y + 34, 2, 20);
+      ctx.fillStyle = C.wood;
+      ctx.beginPath();
+      ctx.ellipse(tx, y + 56, 12, 4, 0, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
   function drawRoastery(b, x, y, w, h) {
-    ctx.fillStyle = '#c08a63';
-    roundRect(x + 5, y + 28, w - 10, h - 36, 3);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(125,79,40,0.25)';
-    for (let i = 0; i < 3; i += 1) ctx.fillRect(x + 5, y + 42 + i * 13, w - 10, 2);
+    const wallH = h - 28;
+    deck(x, y, w, h);
+    wall(x + 6, y + 26, w - 12, wallH - 8, '#d9b28c', '#8d5b4a');
+    // gabled roof
     ctx.fillStyle = '#8d5b4a';
-    ctx.fillRect(x + w - 36, y + 4, 16, 30);
+    ctx.beginPath();
+    ctx.moveTo(x + 2, y + 28);
+    ctx.lineTo(x + w / 2, y + 2);
+    ctx.lineTo(x + w - 2, y + 28);
+    ctx.closePath();
+    ctx.fill();
+    // chimney with smoke
     ctx.fillStyle = '#6d4438';
-    ctx.fillRect(x + w - 38, y + 2, 20, 6);
-    ctx.fillStyle = '#5a5148';
-    ctx.beginPath();
-    ctx.arc(x + 34, y + h - 32, 15, 0, Math.PI * 2);
+    ctx.fillRect(x + w - 34, y + 6, 12, 24);
+    // drum roaster on a stand
+    ctx.fillStyle = '#4a423a';
+    ctx.fillRect(x + 26, y + h - 30, 6, 20);
+    ctx.fillRect(x + 52, y + h - 30, 6, 20);
+    ctx.fillStyle = '#6b5f52';
+    roundRect(x + 18, y + h - 52, 48, 26, 12);
     ctx.fill();
-    ctx.fillStyle = b.def.hue;
-    ctx.beginPath();
-    ctx.arc(x + 34, y + h - 32, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#8d7f6d';
+    roundRect(x + 22, y + h - 48, 40, 10, 5);
     ctx.fill();
+    ctx.fillStyle = C.gold;
+    ctx.beginPath();
+    ctx.arc(x + 42, y + h - 39, 4, 0, Math.PI * 2);
+    ctx.fill();
+    // hopper
+    ctx.fillStyle = '#6b5f52';
+    ctx.beginPath();
+    ctx.moveTo(x + 34, y + h - 52);
+    ctx.lineTo(x + 50, y + h - 52);
+    ctx.lineTo(x + 46, y + h - 62);
+    ctx.lineTo(x + 38, y + h - 62);
+    ctx.closePath();
+    ctx.fill();
+    // sacks of beans
+    ctx.fillStyle = '#c9a26a';
+    for (let i = 0; i < 2; i += 1) {
+      ctx.beginPath();
+      ctx.ellipse(x + w - 40 + i * 18, y + h - 24, 9, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    window_(x + w / 2 - 12, y + 40, 24, 18);
+    // door
     ctx.fillStyle = C.woodDark;
-    ctx.fillRect(x + w / 2 - 10, y + h - 30, 20, 22);
-    ctx.fillStyle = b.def.hue;
-    ctx.fillRect(x + 5, y + 28, w - 10, 5);
+    ctx.fillRect(x + w - 26, y + h - 34, 16, 22);
   }
 
   function drawSign(b, x, y, w, h) {
+    // a tall post with a hanging board
     ctx.fillStyle = C.woodDark;
-    ctx.fillRect(x + w / 2 - 3, y + 34, 6, h - 44);
-    ctx.fillStyle = b.def.hue;
-    roundRect(x + 8, y + 8, w - 16, 32, 5);
+    ctx.fillRect(x + w / 2 - 3, y + 20, 6, h - 26);
+    ctx.fillStyle = 'rgba(125,79,40,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + h - 4, 16, 4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = C.white;
+    ctx.fillStyle = b.def.hue;
+    roundRect(x + 4, y + 4, w - 8, 30, 5);
+    ctx.fill();
+    ctx.strokeStyle = C.paper;
     ctx.lineWidth = 2;
-    roundRect(x + 12, y + 12, w - 24, 24, 4);
+    roundRect(x + 8, y + 8, w - 16, 22, 3);
     ctx.stroke();
-    text('COFFEE', x + w / 2, y + 29, 11, C.white, 'center', '700');
+    text('COFFEE', x + w / 2, y + 24, 11, C.paper, 'center', '800');
+    // a cup on the board
+    ctx.fillStyle = C.paper;
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + 40, 4, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function drawBuilding(b) {
     const { x, y, w, h } = b;
     shadow(x, y, w, h);
-    const pad = 6;
+    const pad = 4;
     const bx = x + pad;
     const by = y + pad;
     const bw = w - pad * 2;
@@ -442,7 +645,7 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     if (b.def.kind === 'seller' && b.queue.length > 0) {
-      const p = Math.min(1, b.progress / 3.6);
+      const p = Math.min(1, b.progress / serviceSeconds);
       ctx.fillStyle = 'rgba(30,43,49,0.22)';
       ctx.fillRect(x + 8, y + h - 5, w - 16, 3);
       ctx.fillStyle = C.green;
@@ -457,10 +660,10 @@ export function createRenderer(canvas) {
 
   function drawRoasterySmoke(b, t) {
     for (let i = 0; i < 3; i += 1) {
-      const p = (t * 0.35 + i * 0.33) % 1;
-      ctx.fillStyle = `rgba(240,240,235,${0.32 * (1 - p)})`;
+      const p = (t * 0.3 + i * 0.33) % 1;
+      ctx.fillStyle = `rgba(245,245,240,${0.4 * (1 - p)})`;
       ctx.beginPath();
-      ctx.arc(b.x + b.w - 28 - p * 12, b.y + 6 - p * 30, 5 + p * 8, 0, Math.PI * 2);
+      ctx.arc(b.x + b.w - 28 - p * 16, b.y + 6 - p * 34, 5 + p * 9, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -575,9 +778,11 @@ export function createRenderer(canvas) {
     ctx.fill();
     text(`${Math.round(state.rep)}`, 1100, 45, 16, C.white, 'left', '700');
 
-    const net = state.ledger.income - state.ledger.expense;
-    text('TODAY', 1160, 26, 11, C.inkFaint, 'left', '700');
-    text(`${net >= 0 ? '+' : '-'}$${Math.abs(Math.round(net))}`, 1160, 48, 19, net >= 0 ? '#7fe0a8' : '#ff9a8a', 'left', '700');
+    if (state.phase !== PHASE.TITLE) {
+      const net = state.ledger.income - state.ledger.expense;
+      text('TODAY', 1160, 26, 11, C.inkFaint, 'left', '700');
+      text(`${net >= 0 ? '+' : '-'}$${Math.abs(Math.round(net))}`, 1160, 48, 19, net >= 0 ? '#7fe0a8' : '#ff9a8a', 'left', '700');
+    }
   }
 
   function drawLedger() {
@@ -593,8 +798,9 @@ export function createRenderer(canvas) {
     ];
     let ry = y + 54;
     for (const [name, value, color] of rows) {
+      const shown = value === 0 ? C.inkFaint : color;
       text(name, x + 16, ry, 13, C.paperDim, 'left', '500');
-      text(`${value >= 0 ? '' : '-'}$${Math.abs(value).toFixed(2)}`, x + w - 16, ry, 13, color, 'right', '700');
+      text(`${value < 0 ? '-' : ''}$${Math.abs(value).toFixed(2)}`, x + w - 16, ry, 13, shown, 'right', '700');
       ry += 23;
     }
     ctx.strokeStyle = 'rgba(255,255,255,0.16)';
@@ -610,7 +816,8 @@ export function createRenderer(canvas) {
     ctx.fillRect(x + 12, y + h - 56, w - 24, 1);
     text(`Served ${state.ledger.served}`, x + 16, y + h - 36, 13, C.paperDim, 'left', '500');
     text(`Lost ${state.ledger.lost}`, x + 16, y + h - 16, 13, state.ledger.lost > 0 ? '#ff9a8a' : C.paperDim, 'left', '500');
-    text(`Target ${state.phase === PHASE.OPEN ? demandLabel : '—'}`, x + w - 16, y + h - 16, 12, C.paperDim, 'right', '500');
+    const showTarget = state.phase === PHASE.OPEN || state.phase === PHASE.BUILD;
+    text(`Target ${showTarget ? demandLabel : '—'}`, x + w - 16, y + h - 16, 12, C.paperDim, 'right', '500');
   }
 
   function drawShopPanel() {
@@ -625,7 +832,7 @@ export function createRenderer(canvas) {
       const by = y + 56 + i * 46;
       const rect = { x: x + 14, y: by, w: w - 28, h: 38, kind };
       LAYOUT.stockButtons.push(rect);
-      const cost = info.buy * STOCK_PACK;
+      const cost = stockCostOf(kind);
       const afford = state.money >= cost;
       ctx.fillStyle = afford ? 'rgba(255,255,255,0.10)' : 'rgba(255,255,255,0.04)';
       roundRect(rect.x, rect.y, rect.w, rect.h, 7);
@@ -704,7 +911,8 @@ export function createRenderer(canvas) {
       const cy = LAYOUT.card.y;
       const afford = state.money >= def.cost;
       const selected = state.selectedDef === def.id;
-      ctx.fillStyle = selected ? 'rgba(232,115,74,0.25)' : 'rgba(255,255,255,0.06)';
+      const hovered = ui && ui.hoverCard === def.id;
+      ctx.fillStyle = selected ? 'rgba(232,115,74,0.25)' : hovered ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.06)';
       roundRect(cx, cy, LAYOUT.card.w, LAYOUT.card.h, 8);
       ctx.fill();
       if (selected) {
@@ -713,38 +921,72 @@ export function createRenderer(canvas) {
         roundRect(cx, cy, LAYOUT.card.w, LAYOUT.card.h, 8);
         ctx.stroke();
       }
-      ctx.fillStyle = def.hue;
-      roundRect(cx + 10, cy + 12, 32, 28, 4);
+      // mini silhouette of the building's own shape
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      roundRect(cx + 8, cy + 12, 36, 40, 5);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      ctx.fillRect(cx + 10, cy + 12, 32, 7);
-      text(String(i + 1), cx + 26, cy + 58, 10, C.inkFaint, 'center', '700');
-      text(def.short, cx + 50, cy + 24, 13, afford ? C.white : C.inkFaint, 'left', '700');
-      text(def.kind === 'seller' ? `${def.price.toFixed(2)}/sale` : def.kind === 'seat' ? `${def.seats} seats` : 'demand', cx + 50, cy + 40, 10, C.inkFaint, 'left', '500');
-      text(`$${def.cost}`, cx + 50, cy + 62, 15, afford ? C.gold : C.coral, 'left', '800');
+      ctx.fillStyle = def.hue;
+      if (def.kind === 'seller') {
+        ctx.fillRect(cx + 12, cy + 22, 28, 24);
+        ctx.beginPath();
+        ctx.moveTo(cx + 10, cy + 22);
+        ctx.lineTo(cx + 44, cy + 22);
+        ctx.lineTo(cx + 38, cy + 14);
+        ctx.lineTo(cx + 16, cy + 14);
+        ctx.closePath();
+        ctx.fill();
+      } else if (def.kind === 'seat') {
+        ctx.beginPath();
+        ctx.moveTo(cx + 26, cy + 12);
+        ctx.lineTo(cx + 42, cy + 28);
+        ctx.lineTo(cx + 10, cy + 28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(cx + 24, cy + 28, 3, 16);
+      } else if (def.id === 'roastery') {
+        ctx.beginPath();
+        ctx.moveTo(cx + 10, cy + 26);
+        ctx.lineTo(cx + 26, cy + 12);
+        ctx.lineTo(cx + 42, cy + 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(cx + 38, cy + 8, 5, 12);
+      } else {
+        ctx.fillRect(cx + 22, cy + 20, 3, 22);
+        ctx.fillRect(cx + 14, cy + 14, 19, 12);
+      }
+      text(String(i + 1), cx + 26, cy + 66, 9, C.inkFaint, 'center', '700');
+      text(def.short, cx + 52, cy + 22, 13, afford ? C.white : C.inkFaint, 'left', '700');
+      const note = def.kind === 'seller'
+        ? `${def.price.toFixed(2)}/sale · ${def.capacity} queue`
+        : def.kind === 'seat' ? `${def.seats} seats · tips` : def.demand ? `+${def.demand} demand` : 'cheaper beans';
+      text(note, cx + 52, cy + 38, 9, C.inkFaint, 'left', '500');
+      text(`$${def.cost}`, cx + 52, cy + 60, 15, afford ? C.gold : C.coral, 'left', '800');
       if (def.w > 1) {
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        roundRect(cx + 2, cy + 2, 22, 15, 4);
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        roundRect(cx + 2, cy + 2, 22, 14, 4);
         ctx.fill();
         text(`${def.w}x${def.h}`, cx + 13, cy + 13, 9, C.paperDim, 'center', '700');
       }
     });
-    text('Click a card, then a sand tile · keys 1-7 pick · Esc cancels · Space opens the day', 24, MENU_Y + 100, 11, C.inkFaint, 'left', '500');
+    text('Click a card, then a sand tile · keys 1-7 pick · Esc cancels · Space opens the day', 24, MENU_Y + 100, 10, 'rgba(139,147,163,0.85)', 'left', '500');
   }
 
   function drawPlacementPreview() {
     if (!ui || !state.selectedDef) return;
     const def = BUILDINGS.find((d) => d.id === state.selectedDef);
     if (!def) return;
-    // every slot this footprint would fit in
-    for (let row = 0; row < GRID.rows; row += 1) {
-      for (let col = 0; col < GRID.cols; col += 1) {
-        if (!worldCanPlace(def, col, row)) continue;
-        ctx.fillStyle = 'rgba(63,157,106,0.16)';
-        ctx.fillRect(GRID.x + col * GRID.tile + 3, GRID.y + row * GRID.tile + 3, def.w * GRID.tile - 6, def.h * GRID.tile - 6);
-        ctx.strokeStyle = 'rgba(63,157,106,0.45)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(GRID.x + col * GRID.tile + 3.5, GRID.y + row * GRID.tile + 3.5, def.w * GRID.tile - 7, def.h * GRID.tile - 7);
+    // every slot this footprint would fit in, as a soft tint
+    if (state.phase === PHASE.BUILD) {
+      for (let row = 0; row < GRID.rows; row += 1) {
+        for (let col = 0; col < GRID.cols; col += 1) {
+          if (!worldCanPlace(def, col, row)) continue;
+          ctx.fillStyle = 'rgba(63,157,106,0.07)';
+          ctx.fillRect(GRID.x + col * GRID.tile + 4, GRID.y + row * GRID.tile + 4, def.w * GRID.tile - 8, def.h * GRID.tile - 8);
+          ctx.strokeStyle = 'rgba(63,157,106,0.28)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(GRID.x + col * GRID.tile + 4.5, GRID.y + row * GRID.tile + 4.5, def.w * GRID.tile - 9, def.h * GRID.tile - 9);
+        }
       }
     }
     if (!ui.hover) return;
@@ -754,11 +996,22 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = ok ? C.green : C.red;
     ctx.lineWidth = 2;
     ctx.strokeRect(GRID.x + ui.hover.col * GRID.tile + 1, GRID.y + ui.hover.row * GRID.tile + 1, def.w * GRID.tile - 2, def.h * GRID.tile - 2);
-    ctx.fillStyle = ok ? 'rgba(63,157,106,0.85)' : 'rgba(201,72,58,0.85)';
+    // a pointer ring on the tile under the cursor
+    const hx = GRID.x + (ui.hover.col + def.w / 2) * GRID.tile;
+    const hy = GRID.y + (ui.hover.row + def.h / 2) * GRID.tile;
+    ctx.strokeStyle = ok ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(GRID.x + ui.hover.col * GRID.tile + 10, GRID.y + ui.hover.row * GRID.tile + 10, 5, 0, Math.PI * 2);
+    ctx.arc(hx, hy, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = ok ? C.green : C.red;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 4, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  let serviceSeconds = 2.2;
+  let stockCostOf = (kind) => STOCK[kind].buy * STOCK_PACK;
 
   function draw(stateIn, uiIn) {
     state = stateIn;
@@ -771,8 +1024,9 @@ export function createRenderer(canvas) {
     drawSeaEdge();
     drawLot();
     drawBoardwalk();
-    drawPalm(272, 610, 0.95);
-    drawPalm(1004, 610, 0.8);
+    drawForeground(state.clock);
+    drawPalm(152, 592, 1.0);
+    drawPalm(1132, 598, 0.85);
 
     if (state.phase === PHASE.BUILD || state.phase === PHASE.OPEN) drawPlacementPreview();
     if (state.selected) {
@@ -793,9 +1047,11 @@ export function createRenderer(canvas) {
     drawFloats();
 
     drawHud();
-    drawLedger();
-    drawShopPanel();
-    drawMessage();
+    if (state.phase !== PHASE.TITLE) {
+      drawLedger();
+      drawShopPanel();
+      drawMessage();
+    }
     if (state.phase === PHASE.BUILD || state.phase === PHASE.OPEN) drawMenu();
   }
 
@@ -806,6 +1062,8 @@ export function createRenderer(canvas) {
     worldCanPlace = placeFn;
   }
   function setDemandLabel(value) { demandLabel = value; }
+  function setServiceSeconds(value) { serviceSeconds = Math.max(0.3, value); }
+  function setStockCost(fn) { stockCostOf = fn; }
 
-  return { draw, resize, toLogical, setDemandLabel, bindWorld, ctx };
+  return { draw, resize, toLogical, setDemandLabel, setServiceSeconds, setStockCost, bindWorld, ctx };
 }

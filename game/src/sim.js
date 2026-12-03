@@ -9,6 +9,7 @@ import {
 import { EV, MOOD, PHASE, emptyLedger, isWeekend } from './world.js';
 
 const QUEUE_GAP = 26;
+const BOARD_Y = GRID.y + GRID.boardRow * GRID.tile + GRID.tile * 0.62;
 const EAT_MIN = 3.2;
 const EAT_MAX = 6.5;
 const WALK_SPEED = CUSTOMER_SPEED;
@@ -43,6 +44,10 @@ export function createSim(world, random) {
   function beginDay() {
     state.ledger = emptyLedger();
     state.ledger.repStart = state.rep;
+    // fixed costs are committed up front so the live net is honest all day
+    state.ledger.rent = RENT;
+    state.ledger.wages = state.baristas * WAGE;
+    state.ledger.expense = state.ledger.rent + state.ledger.wages;
     state.served = 0;
     state.lost = 0;
     state.angry = 0;
@@ -63,6 +68,7 @@ export function createSim(world, random) {
     state.customers.length = 0;
     for (const b of state.buildings) {
       b.progress = 0;
+      b.dry = false;
       b.queue.length = 0;
       b.served = 0;
       b.earned = 0;
@@ -71,10 +77,21 @@ export function createSim(world, random) {
 
   function endDay() {
     const l = state.ledger;
-    l.rent = RENT;
-    l.wages = state.baristas * WAGE;
+    // anyone still in the shop when the doors shut went unserved
+    for (const customer of state.customers) {
+      if (customer.mood === MOOD.LEAVE || customer.mood === MOOD.ANGRY) continue;
+      l.lost += 1;
+      state.lost += 1;
+    }
+    l.dry = state.beans <= 0 || state.pastries <= 0;
+    l.queueLost = l.lost - l.angry;
+    // a barista hired mid-day is paid for the day
+    const wages = state.baristas * WAGE;
+    if (wages !== l.wages) {
+      l.expense += wages - l.wages;
+      l.wages = wages;
+    }
     state.money -= l.rent + l.wages;
-    l.expense += l.rent + l.wages;
     const net = l.income - l.expense;
     const repChange = state.rep - l.repStart;
     state.lastReport = {
@@ -94,6 +111,8 @@ export function createSim(world, random) {
       served: l.served,
       lost: l.lost,
       angry: l.angry,
+      dry: l.dry,
+      queueLost: l.queueLost,
       repStart: l.repStart,
       repEnd: state.rep,
       repChange,
@@ -112,14 +131,23 @@ export function createSim(world, random) {
     beginDay();
   }
 
+  /** What a case of `kind` costs today: a roastery buys beans cheaper. */
+  function stockCost(kind, packs = 1) {
+    let unit = STOCK[kind].buy;
+    if (kind === 'beans') {
+      for (const b of state.buildings) if (b.def.beans) unit *= 1 - 0.06 * b.def.beans * b.level;
+    }
+    return Math.round(unit * STOCK_PACK * packs * 100) / 100;
+  }
+
   /** Buy a case of stock; returns false when the money is not there. */
   function buyStock(kind, packs = 1) {
-    const info = STOCK[kind];
-    const cost = info.buy * STOCK_PACK * packs;
+    const cost = stockCost(kind, packs);
     if (state.money < cost) return false;
     world.spend(cost);
     state.ledger.stockCost += cost;
     world.addStock(kind, STOCK_PACK * packs);
+    for (const b of state.buildings) if (b.def.stock === kind) b.dry = false;
     return true;
   }
 
@@ -154,13 +182,26 @@ export function createSim(world, random) {
     return true;
   }
 
+  /**
+   * Where the `index`-th person in a counter's queue stands: a line just below the counter when
+   * the tile under it is free, else out on the boardwalk so the line never crosses a building.
+   */
   function queueSlot(building, index) {
     const spread = Math.min(world.capacityOf(building), 6);
     const startX = building.x + building.w / 2 - ((spread - 1) * QUEUE_GAP) / 2;
-    return {
-      x: startX + index * QUEUE_GAP,
-      y: building.y + building.h + 26,
-    };
+    return { x: startX + index * QUEUE_GAP, y: queueY(building) };
+  }
+
+  function queueY(building) {
+    const below = world.tileOf(building.col, building.row + 1);
+    if (below && below.building === null && below.row !== GRID.boardRow) return building.y + building.h + 20;
+    return BOARD_Y;
+  }
+
+  /** A walk along the boardwalk to `x`, then up or down to `y`. */
+  function routeTo(x, y) {
+    if (y === BOARD_Y) return [{ x, y }];
+    return [{ x, y: BOARD_Y }, { x, y }];
   }
 
   function seatSpot(building, index) {
@@ -191,14 +232,12 @@ export function createSim(world, random) {
   }
 
   function sendToQueue(customer) {
-    const open = world.openSellers();
+    const open = world.openSellers().filter((b) => !b.dry);
     if (open.length === 0) {
       customer.mood = MOOD.ANGRY;
       customer.angry = true;
       customer.patience = 0;
-      customer.tx = -40;
-      customer.ty = customer.y;
-      customer.path = [];
+      customer.path = [{ x: customer.x, y: BOARD_Y }, { x: -60, y: BOARD_Y }];
       state.lost += 1;
       state.ledger.lost += 1;
       state.ledger.angry += 1;
@@ -212,18 +251,21 @@ export function createSim(world, random) {
     customer.mood = MOOD.QUEUE;
     customer.wait = 0;
     const slot = queueSlot(building, building.queue.length - 1);
-    customer.tx = slot.x;
-    customer.ty = slot.y;
+    customer.path = routeTo(slot.x, slot.y);
   }
 
+  /** Follow the customer's waypoint list; true once the last one is reached. */
   function walkToward(customer, dt) {
-    const dx = customer.tx - customer.x;
-    const dy = customer.ty - customer.y;
+    if (customer.path.length === 0) return true;
+    const next = customer.path[0];
+    const dx = next.x - customer.x;
+    const dy = next.y - customer.y;
     const dist = Math.hypot(dx, dy);
     if (dist < 1.5) {
-      customer.x = customer.tx;
-      customer.y = customer.ty;
-      return true;
+      customer.x = next.x;
+      customer.y = next.y;
+      customer.path.shift();
+      return customer.path.length === 0;
     }
     const step = Math.min(dist, WALK_SPEED * customer.speed * dt);
     customer.x += (dx / dist) * step;
@@ -236,9 +278,7 @@ export function createSim(world, random) {
     customer.mood = MOOD.LEAVE;
     customer.angry = angry;
     customer.seat = null;
-    customer.tx = -50;
-    customer.ty = GRID.y + GRID.boardRow * GRID.tile + GRID.tile * 0.55;
-    customer.path = [];
+    customer.path = [{ x: customer.x, y: BOARD_Y }, { x: -60, y: BOARD_Y }];
   }
 
   function serveFront(building) {
@@ -246,6 +286,7 @@ export function createSim(world, random) {
     if (!customer) return 0;
     const kind = building.def.stock;
     if (world.stockOf(kind) <= 0) {
+      // the counter is dry: this guest leaves angry, and the counter stops taking orders
       customer.mood = MOOD.ANGRY;
       state.lost += 1;
       state.ledger.lost += 1;
@@ -253,10 +294,13 @@ export function createSim(world, random) {
       state.ledger.angry += 1;
       state.rep = Math.max(0, state.rep - REP_LOST);
       world.float('sold out', customer.x, customer.y - 40, '#c9483a', 16);
+      building.dry = true;
       leave(customer, true);
       return EV.LOST | EV.ANGRY;
     }
+
     world.addStock(kind, -1);
+    if (building.dry && world.stockOf(kind) > 0) building.dry = false;
     const price = unitPrice(building);
     world.earn(price, kind);
     state.served += 1;
@@ -266,8 +310,7 @@ export function createSim(world, random) {
     customer.spent = price;
     building.queue.forEach((other, index) => {
       const slot = queueSlot(building, index);
-      other.tx = slot.x;
-      other.ty = slot.y;
+      other.path = routeTo(slot.x, slot.y);
     });
     state.rep = Math.min(100, state.rep + REP_SERVED + world.repBonus());
     world.float(`+$${price.toFixed(2)}`, customer.x, customer.y - 34, '#f0b429', 17);
@@ -275,8 +318,7 @@ export function createSim(world, random) {
     if (seat) {
       customer.mood = MOOD.EAT;
       customer.eat = random.range(EAT_MIN, EAT_MAX);
-      customer.tx = seat.x;
-      customer.ty = seat.y;
+      customer.path = routeTo(seat.x, seat.y);
     } else {
       leave(customer, false);
     }
@@ -289,10 +331,10 @@ export function createSim(world, random) {
       if (building.def.kind !== 'seller') continue;
       const front = building.queue[0];
       if (front) {
-        const slot = queueSlot(building, 0);
-        front.tx = slot.x;
-        front.ty = slot.y;
         front.mood = MOOD.ORDER;
+        if (front.path.length === 0 && Math.abs(front.y - BOARD_Y) > 2) {
+          front.path = routeTo(front.x, BOARD_Y);
+        }
       }
       if (building.queue.length === 0) {
         building.progress = 0;
@@ -323,8 +365,7 @@ export function createSim(world, random) {
             if (at >= 0) building.queue.splice(at, 1);
             building.queue.forEach((other, index) => {
               const slot = queueSlot(building, index);
-              other.tx = slot.x;
-              other.ty = slot.y;
+              other.path = routeTo(slot.x, slot.y);
             });
           }
           state.lost += 1;
@@ -360,8 +401,8 @@ export function createSim(world, random) {
 
   function spawn() {
     const customer = world.newCustomer();
-    customer.tx = random.range(GRID.x + 40, GRID.x + GRID_W - 40);
-    customer.ty = customer.y + random.range(-6, 6);
+    customer.y = BOARD_Y;
+    customer.path = [{ x: -20, y: BOARD_Y }, { x: random.range(GRID.x + 40, GRID.x + GRID_W - 40), y: BOARD_Y }];
     state.customers.push(customer);
     return EV.ENTER;
   }
@@ -374,7 +415,7 @@ export function createSim(world, random) {
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt);
 
     state.spawnTimer -= dt;
-    if (state.spawnTimer <= 0 && state.clock < DAY_SECONDS - 4) {
+    if (state.spawnTimer <= 0 && state.clock < DAY_SECONDS - 8) {
       state.spawnTimer = state.spawnEvery * random.range(0.72, 1.28);
       events |= spawn();
     }
@@ -403,6 +444,6 @@ export function createSim(world, random) {
 
   return {
     beginDay, startDay, endDay, nextDay, step, demandToday, serviceTime, unitPrice,
-    buyStock, build, upgrade, upgradeCost, hire, fastForward, queueSlot, seatSpot,
+    buyStock, stockCost, build, upgrade, upgradeCost, hire, fastForward, queueSlot, seatSpot,
   };
 }

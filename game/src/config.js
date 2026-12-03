@@ -13,12 +13,12 @@ export const MENU_Y = 616;
 export const MENU_H = 104;
 
 /** The lot: eight columns by five rows, the last row a boardwalk the customers walk. */
-export const GRID = { cols: 8, rows: 5, tile: 88, x: 286, y: 166, boardRow: 4 };
+export const GRID = { cols: 8, rows: 5, tile: 84, x: 304, y: 160, boardRow: 4 };
 export const GRID_W = GRID.cols * GRID.tile;
 export const GRID_H = GRID.rows * GRID.tile;
 
 /** One trading day, in seconds of real time. */
-export const DAY_SECONDS = 45;
+export const DAY_SECONDS = 60;
 
 export const START_MONEY = 520;
 export const START_REP = 55;
@@ -54,12 +54,12 @@ export const STOCK_PACK = 10;
  * customers somewhere to linger (and a tip), a boost lifts demand or the price of everything.
  */
 export const BUILDINGS = [
-  { id: 'espresso', name: 'Espresso Bar', short: 'Espresso', cost: 120, w: 1, h: 1, kind: 'seller', stock: 'beans', capacity: 6, service: 2.2, price: 5.5, hue: '#c96a3f' },
-  { id: 'pastry', name: 'Pastry Case', short: 'Pastry', cost: 95, w: 1, h: 1, kind: 'seller', stock: 'pastries', capacity: 5, service: 1.7, price: 4.2, hue: '#d9a441' },
-  { id: 'coldbrew', name: 'Cold Brew Tap', short: 'Cold Brew', cost: 240, w: 1, h: 1, kind: 'seller', stock: 'beans', capacity: 5, service: 1.5, price: 6.5, hue: '#6b4a34' },
+  { id: 'espresso', name: 'Espresso Bar', short: 'Espresso', cost: 120, w: 1, h: 1, kind: 'seller', stock: 'beans', capacity: 6, service: 1.6, price: 5.5, hue: '#c96a3f' },
+  { id: 'pastry', name: 'Pastry Case', short: 'Pastry', cost: 95, w: 1, h: 1, kind: 'seller', stock: 'pastries', capacity: 5, service: 1.3, price: 4.2, hue: '#d9a441' },
+  { id: 'coldbrew', name: 'Cold Brew Tap', short: 'Cold Brew', cost: 240, w: 1, h: 1, kind: 'seller', stock: 'beans', capacity: 5, service: 1.1, price: 6.5, hue: '#6b4a34' },
   { id: 'seating', name: 'Seating', short: 'Seating', cost: 60, w: 1, h: 1, kind: 'seat', seats: 3, tip: 0.14, hue: '#8f7a5c' },
   { id: 'terrace', name: 'Terrace', short: 'Terrace', cost: 160, w: 2, h: 1, kind: 'seat', seats: 6, tip: 0.20, demand: 7, hue: '#7f9c6a' },
-  { id: 'roastery', name: 'Roastery', short: 'Roastery', cost: 420, w: 2, h: 1, kind: 'boost', beans: 15, priceBonus: 0.08, hue: '#8d5b4a' },
+  { id: 'roastery', name: 'Roastery', short: 'Roastery', cost: 420, w: 2, h: 1, kind: 'boost', beans: 3, priceBonus: 0.08, hue: '#8d5b4a' },
   { id: 'sign', name: 'Harbor Sign', short: 'Sign', cost: 55, w: 1, h: 1, kind: 'boost', demand: 6, rep: 0.12, hue: '#4f7f8a' },
 ];
 export const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
@@ -79,8 +79,8 @@ export const WEATHER_ROLL = [
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Demand = base + reputation pull + boosts, then weather and the weekend scale it. */
-export const DEMAND_BASE = 12;
-export const DEMAND_PER_REP = 0.3;
+export const DEMAND_BASE = 18;
+export const DEMAND_PER_REP = 0.45;
 export const WEEKEND_MULT = 1.3;
 
 export const C = {
@@ -89,9 +89,9 @@ export const C = {
   inkFaint: '#7b93a0',
   paper: '#f7f0e1',
   paperDim: '#e7dcc4',
-  sand: '#e7d4a4',
-  sandDark: '#d9c188',
-  sandLine: '#cbb07a',
+  sand: '#eed9a6',
+  sandDark: '#dcc287',
+  sandLine: '#c9ab6f',
   sea: '#2f7f9e',
   seaDeep: '#1d5b78',
   seaLight: '#7fc6d4',

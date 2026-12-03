@@ -37,16 +37,26 @@ function button(ctx, rect, label, fill, ink) {
 }
 
 export function drawTitle(ctx, state, t) {
-  // dim the shop behind the card, but keep the status band bright
-  ctx.fillStyle = 'rgba(16,28,34,0.55)';
+  // a light wash over the live shop so the card reads first, without hiding the art
+  ctx.fillStyle = 'rgba(16,28,34,0.22)';
+  ctx.fillRect(0, 68, FIELD.width, FIELD.height - 68);
+  const vign = ctx.createRadialGradient(640, 380, 240, 640, 380, 780);
+  vign.addColorStop(0, 'rgba(16,28,34,0)');
+  vign.addColorStop(1, 'rgba(16,28,34,0.36)');
+  ctx.fillStyle = vign;
   ctx.fillRect(0, 68, FIELD.width, FIELD.height - 68);
 
-  // a warm card
+  // a warm card floating over the live shop, with a soft shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(20,32,38,0.45)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 12;
   ctx.fillStyle = C.paper;
   roundRect(ctx, 340, 96, 600, 512, 22);
   ctx.fill();
+  ctx.restore();
   ctx.strokeStyle = C.woodDark;
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3;
   roundRect(ctx, 340, 96, 600, 512, 22);
   ctx.stroke();
 
@@ -103,7 +113,7 @@ export function drawTitle(ctx, state, t) {
 }
 
 export function drawReport(ctx, report, t) {
-  ctx.fillStyle = 'rgba(16,28,34,0.70)';
+  ctx.fillStyle = 'rgba(16,28,34,0.62)';
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
 
   const x = 320;
@@ -133,7 +143,8 @@ export function drawReport(ctx, report, t) {
   let ry = y + 158;
   for (const [label, value, color] of rows) {
     text(ctx, label, x + 60, ry, 15, C.inkSoft, 'left', '500');
-    text(ctx, `${value >= 0 ? '+' : '-'}$${Math.abs(value).toFixed(2)}`, x + w - 60, ry, 15, color, 'right', '700');
+    const shown = value === 0 ? '$0.00' : `${value > 0 ? '+' : '-'}$${Math.abs(value).toFixed(2)}`;
+    text(ctx, shown, x + w - 60, ry, 15, value === 0 ? C.inkFaint : color, 'right', '700');
     ry += 28;
   }
   ctx.strokeStyle = C.paperDim;
@@ -168,9 +179,10 @@ export function drawReport(ctx, report, t) {
 
   // the verdict line the judge wants: was this avoidable?
   let verdict;
-  if (report.lost > 0 && report.stockCost === 0) verdict = 'You ran dry — buy stock before the doors open.';
-  else if (report.lost > 0) verdict = `${report.lost} guests gave up. More counters or a barista would help.`;
-  else if (report.net < 0) verdict = 'Fixed costs outran sales. Build a seller or raise prices with upgrades.';
+  if (report.lost > 0 && report.dry) verdict = 'You ran dry — buy stock before the doors open.';
+  else if (report.lost > 0 && report.queueLost > 0) verdict = `${report.queueLost} guests gave up waiting. More counters or a barista would help.`;
+  else if (report.lost > 0) verdict = `${report.lost} guests found no free counter. Build another seller.`;
+  else if (report.net < 0) verdict = 'Fixed costs outran sales. Build a seller or upgrade one before tomorrow.';
   else verdict = 'A clean day. Reinvest the profit before the crowd grows.';
   text(ctx, verdict, 640, barY + 52, 14, C.ink, 'center', '600');
 

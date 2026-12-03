@@ -2,7 +2,7 @@
 // customers walking the boardwalk, the day's ledger and the reputation that pulls the next crowd
 // in. sim.js reads and writes this; render.js only reads it.
 import {
-  BUILDINGS, BUILDING_BY_ID, DAY_NAMES, GRID, GRID_W, START_BEANS, START_MONEY,
+  BUILDING_BY_ID, DAY_NAMES, GRID, GRID_W, START_BEANS, START_MONEY,
   START_PASTRY, START_REP,
 } from './config.js';
 
@@ -161,14 +161,6 @@ export function createWorld(random) {
     return Math.round(building.def.capacity * (building.level > 1 ? 2 : 1));
   }
 
-  function seatsOf() {
-    let seats = 0;
-    for (const b of state.buildings) {
-      if (b.def.kind === 'seat') seats += b.def.seats * (b.level > 1 ? 2 : 1);
-    }
-    return seats;
-  }
-
   function demandBoost() {
     let boost = 0;
     for (const b of state.buildings) if (b.def.demand) boost += b.def.demand * (b.level > 1 ? 1.5 : 1);
@@ -219,7 +211,6 @@ export function createWorld(random) {
       mood: MOOD.WALK,
       x: -30,
       y: GRID.y + GRID.boardRow * GRID.tile + GRID.tile * 0.55,
-      tx: 0, ty: 0,
       path: [],
       target: null,
       wants: wants ?? random.pick(['beans', 'pastries', 'beans', 'beans']),
@@ -238,7 +229,7 @@ export function createWorld(random) {
 
   return {
     state, reset, tileAt, tileOf, canPlace, place, buildingById,
-    openSellers, capacityOf, seatsOf, demandBoost, priceBonus, repBonus,
+    openSellers, capacityOf, demandBoost, priceBonus, repBonus,
     stockOf, addStock, spend, earn, float, newCustomer,
   };
 }
@@ -247,6 +238,7 @@ export function emptyLedger() {
   return {
     income: 0, expense: 0, capex: 0, beans: 0, pastries: 0, tips: 0,
     rent: 0, wages: 0, stockCost: 0, served: 0, lost: 0, angry: 0, repStart: 0,
+    dry: false, queueLost: 0,
   };
 }
 
@@ -261,9 +253,3 @@ export function isWeekend(dayIndex) {
 
 /** The grid's pixel bounds, for the renderer and for clamping the pointer. */
 export const LOT = { x: GRID.x, y: GRID.y, w: GRID_W, h: GRID.rows * GRID.tile };
-
-export function defOf(id) {
-  return BUILDING_BY_ID[id];
-}
-
-export { BUILDINGS };

@@ -4,19 +4,20 @@
 
 import { PHASE } from './world.js';
 
-
 const SHOP_LAYOUT = [
-  ['sign', 4, 0], ['espresso', 1, 1], ['pastry', 2, 1], ['seating', 3, 1],
-  ['coldbrew', 1, 2], ['terrace', 3, 2], ['seating', 6, 2], ['roastery', 5, 0],
+  ['sign', 0, 0], ['espresso', 1, 0], ['pastry', 2, 0], ['seating', 3, 0],
+  ['roastery', 5, 0], ['coldbrew', 1, 1], ['terrace', 3, 1], ['seating', 6, 1],
+  ['espresso', 1, 2], ['pastry', 2, 2], ['terrace', 4, 2],
+  ['coldbrew', 1, 3], ['seating', 3, 3], ['sign', 5, 3], ['pastry', 6, 3], ['seating', 0, 3],
 ];
 
+/** Put a full shop on the lot; the build spend stays out of the day's ledger. */
 function furnish(sim, world) {
-  world.state.money = 2000;
+  world.state.money = 4000;
   for (const [id, col, row] of SHOP_LAYOUT) sim.build(id, col, row);
   sim.buyStock('beans', 3);
   sim.buyStock('pastries', 2);
   sim.hire();
-  // the build spend belongs to yesterday: start the shown day with a clean ledger
   sim.beginDay();
 }
 
@@ -28,10 +29,15 @@ export function stageShot(name, world, sim, hud) {
   state.selectedDef = null;
 
   if (name === 'title') {
+    // a furnished shop behind the card, but the HUD reads like a fresh game
     sim.beginDay();
-    sim.startDay();
     furnish(sim, world);
-    sim.fastForward(6);
+    sim.startDay();
+    sim.fastForward(8);
+    state.money = 520;
+    state.rep = 55;
+    state.day = 1;
+    state.dayIndex = 0;
     state.phase = PHASE.TITLE;
     return { screen: PHASE.TITLE };
   }
@@ -41,13 +47,13 @@ export function stageShot(name, world, sim, hud) {
     state.dayIndex = 3;
     state.rep = 60;
     sim.beginDay();
-    sim.startDay();
     furnish(sim, world);
     state.money = 640;
     state.phase = PHASE.BUILD;
     hud.ui.selectedDef = 'terrace';
     state.selectedDef = 'terrace';
-    hud.ui.hover = { col: 5, row: 3 };
+    hud.ui.hover = { col: 6, row: 2 };
+    hud.ui.hoverCard = 'terrace';
     state.hover = hud.ui.hover;
     state.floats.length = 0;
     return { screen: PHASE.BUILD };
@@ -58,10 +64,10 @@ export function stageShot(name, world, sim, hud) {
     state.dayIndex = 4;
     state.rep = 68;
     sim.beginDay();
-    sim.startDay();
     furnish(sim, world);
     state.money = 780;
-    sim.fastForward(22);
+    sim.startDay();
+    sim.fastForward(26);
     hud.ui.selectedDef = null;
     state.selectedDef = null;
     return { screen: PHASE.OPEN };
@@ -72,12 +78,13 @@ export function stageShot(name, world, sim, hud) {
   state.dayIndex = 5;
   state.rep = 72;
   sim.beginDay();
-  sim.startDay();
   furnish(sim, world);
   state.money = 820;
   sim.build('espresso', 4, 2);
   sim.buyStock('beans', 3);
   sim.buyStock('pastries', 2);
+  sim.beginDay();
+  sim.startDay();
   while (state.phase === PHASE.OPEN) sim.step(1 / 60);
   return { screen: PHASE.REPORT };
 }

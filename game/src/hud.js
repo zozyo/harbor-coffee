@@ -7,7 +7,7 @@ import { PHASE } from './world.js';
 
 export function createHud(world, sim) {
   const { state } = world;
-  const ui = { hover: null, selectedDef: null, message: '', messageT: 0 };
+  const ui = { hover: null, hoverCard: null, selectedDef: null, message: '', messageT: 0 };
 
   function say(message) {
     ui.message = message;
@@ -30,17 +30,24 @@ export function createHud(world, sim) {
     return null;
   }
 
+  /** The build card under a point, for the hover glow. */
+  function cardHover(x, y) {
+    return cardAt(x, y)?.id ?? null;
+  }
+
   function inRect(r, x, y) {
     return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
   }
 
   function selectDef(id) {
-    ui.selectedDef = ui.selectedDef === id ? null : id;
-    state.selectedDef = ui.selectedDef;
+    ui.selectedDef = id;
+    state.selectedDef = id;
+    state.selected = null;
   }
 
   function onMove(x, y) {
     ui.hover = tileUnder(x, y);
+    ui.hoverCard = cardHover(x, y);
     state.hover = ui.hover;
   }
 

@@ -1,6 +1,6 @@
 [
-  { "name": "1-title.jpg", "query": "" },
-  { "name": "2-shop.jpg", "query": "" },
-  { "name": "3-build.jpg", "query": "" },
-  { "name": "4-profit.jpg", "query": "" }
+  { "name": "1-title.jpg", "query": "?shot=title&seed=7" },
+  { "name": "2-shop.jpg", "query": "?shot=shop&seed=7" },
+  { "name": "3-build.jpg", "query": "?shot=build&seed=7" },
+  { "name": "4-profit.jpg", "query": "?shot=profit&seed=7" }
 ]

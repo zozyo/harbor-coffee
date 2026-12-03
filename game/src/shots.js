@@ -6,7 +6,7 @@ import { PHASE } from './world.js';
 
 
 const SHOP_LAYOUT = [
-  ['sign', 7, 0], ['espresso', 1, 1], ['pastry', 2, 1], ['seating', 3, 1],
+  ['sign', 4, 0], ['espresso', 1, 1], ['pastry', 2, 1], ['seating', 3, 1],
   ['coldbrew', 1, 2], ['terrace', 3, 2], ['seating', 6, 2], ['roastery', 5, 0],
 ];
 
@@ -47,7 +47,7 @@ export function stageShot(name, world, sim, hud) {
     state.phase = PHASE.BUILD;
     hud.ui.selectedDef = 'terrace';
     state.selectedDef = 'terrace';
-    hud.ui.hover = { col: 5, row: 2 };
+    hud.ui.hover = { col: 5, row: 3 };
     state.hover = hud.ui.hover;
     state.floats.length = 0;
     return { screen: PHASE.BUILD };

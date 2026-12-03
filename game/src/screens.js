@@ -5,7 +5,7 @@ import { BUILDINGS, C, FIELD, FONT, SERIF, WEATHER } from './config.js';
 import { PHASE, dayName } from './world.js';
 
 export const TITLE_BUTTON = { x: 500, y: 486, w: 280, h: 56 };
-export const REPORT_BUTTON = { x: 490, y: 578, w: 300, h: 50 };
+export const REPORT_BUTTON = { x: 490, y: 588, w: 300, h: 50 };
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -107,9 +107,9 @@ export function drawReport(ctx, report, t) {
   ctx.fillRect(0, 0, FIELD.width, FIELD.height);
 
   const x = 320;
-  const y = 96;
+  const y = 76;
   const w = 640;
-  const h = 548;
+  const h = 584;
   ctx.fillStyle = C.paper;
   roundRect(ctx, x, y, w, h, 18);
   ctx.fill();
@@ -130,11 +130,11 @@ export function drawReport(ctx, report, t) {
     ['Rent', -report.rent, C.red],
     ['Wages', -report.wages, C.red],
   ];
-  let ry = y + 168;
+  let ry = y + 158;
   for (const [label, value, color] of rows) {
-    text(ctx, label, x + 60, ry, 16, C.inkSoft, 'left', '500');
-    text(ctx, `${value >= 0 ? '+' : '-'}$${Math.abs(value).toFixed(2)}`, x + w - 60, ry, 16, color, 'right', '700');
-    ry += 32;
+    text(ctx, label, x + 60, ry, 15, C.inkSoft, 'left', '500');
+    text(ctx, `${value >= 0 ? '+' : '-'}$${Math.abs(value).toFixed(2)}`, x + w - 60, ry, 15, color, 'right', '700');
+    ry += 28;
   }
   ctx.strokeStyle = C.paperDim;
   ctx.lineWidth = 2;
@@ -143,18 +143,18 @@ export function drawReport(ctx, report, t) {
   ctx.lineTo(x + w - 60, ry - 12);
   ctx.stroke();
 
-  text(ctx, 'NET', x + 60, ry + 22, 20, C.ink, 'left', '800');
-  text(ctx, `${report.net >= 0 ? '+' : '-'}$${Math.abs(report.net).toFixed(2)}`, x + w - 60, ry + 22, 30, good ? C.greenDark : C.red, 'right', '800');
+  text(ctx, 'NET', x + 60, ry + 20, 19, C.ink, 'left', '800');
+  text(ctx, `${report.net >= 0 ? '+' : '-'}$${Math.abs(report.net).toFixed(2)}`, x + w - 60, ry + 22, 28, good ? C.greenDark : C.red, 'right', '800');
 
   // reputation change
   const up = report.repChange >= 0;
-  text(ctx, 'REPUTATION', x + 60, ry + 66, 12, C.inkFaint, 'left', '700');
-  text(ctx, `${up ? '+' : ''}${report.repChange.toFixed(1)}  →  ${Math.round(report.repEnd)}`, x + 60, ry + 90, 18, up ? C.greenDark : C.red, 'left', '700');
-  text(ctx, 'CASH', x + w - 60, ry + 66, 12, C.inkFaint, 'right', '700');
-  text(ctx, `$${Math.round(report.money).toLocaleString('en-US')}`, x + w - 60, ry + 90, 18, C.ink, 'right', '700');
+  text(ctx, 'REPUTATION', x + 60, ry + 58, 12, C.inkFaint, 'left', '700');
+  text(ctx, `${up ? '+' : ''}${report.repChange.toFixed(1)}  →  ${Math.round(report.repEnd)}`, x + 60, ry + 80, 17, up ? C.greenDark : C.red, 'left', '700');
+  text(ctx, 'CASH', x + w - 60, ry + 58, 12, C.inkFaint, 'right', '700');
+  text(ctx, `$${Math.round(report.money).toLocaleString('en-US')}`, x + w - 60, ry + 80, 17, C.ink, 'right', '700');
 
   // a small bar of the day's split
-  const barY = ry + 112;
+  const barY = ry + 100;
   const total = Math.max(1, report.income + report.expense);
   const incomeW = (report.income / total) * (w - 120);
   ctx.fillStyle = 'rgba(30,43,49,0.10)';
@@ -172,7 +172,7 @@ export function drawReport(ctx, report, t) {
   else if (report.lost > 0) verdict = `${report.lost} guests gave up. More counters or a barista would help.`;
   else if (report.net < 0) verdict = 'Fixed costs outran sales. Build a seller or raise prices with upgrades.';
   else verdict = 'A clean day. Reinvest the profit before the crowd grows.';
-  text(ctx, verdict, 640, barY + 66, 14, C.ink, 'center', '600');
+  text(ctx, verdict, 640, barY + 52, 14, C.ink, 'center', '600');
 
   button(ctx, REPORT_BUTTON, 'NEXT DAY', C.ink, C.paper);
 }

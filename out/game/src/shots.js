@@ -6,8 +6,8 @@ import { PHASE } from './world.js';
 
 
 const SHOP_LAYOUT = [
-  ['espresso', 1, 1], ['pastry', 2, 1], ['seating', 3, 1],
-  ['coldbrew', 1, 2], ['terrace', 3, 2], ['sign', 0, 0], ['roastery', 5, 1],
+  ['sign', 7, 0], ['espresso', 1, 1], ['pastry', 2, 1], ['seating', 3, 1],
+  ['coldbrew', 1, 2], ['terrace', 3, 2], ['seating', 6, 2], ['roastery', 5, 0],
 ];
 
 function furnish(sim, world) {

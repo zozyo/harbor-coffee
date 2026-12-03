@@ -13,7 +13,7 @@ export const MENU_Y = 616;
 export const MENU_H = 104;
 
 /** The lot: eight columns by five rows, the last row a boardwalk the customers walk. */
-export const GRID = { cols: 8, rows: 5, tile: 92, x: 272, y: 152, boardRow: 4 };
+export const GRID = { cols: 8, rows: 5, tile: 88, x: 286, y: 166, boardRow: 4 };
 export const GRID_W = GRID.cols * GRID.tile;
 export const GRID_H = GRID.rows * GRID.tile;
 

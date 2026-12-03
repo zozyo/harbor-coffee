@@ -66,7 +66,7 @@ export function createRenderer(canvas) {
     return `$${Math.round(value).toLocaleString('en-US')}`;
   }
 
-  function panel(x, y, w, h, alpha = 0.82) {
+  function panel(x, y, w, h, alpha = 0.94) {
     ctx.fillStyle = `rgba(30,43,49,${alpha})`;
     roundRect(x, y, w, h, 10);
     ctx.fill();
@@ -75,18 +75,26 @@ export function createRenderer(canvas) {
   // ---- backdrop ----
 
   function drawSand() {
-    ctx.fillStyle = C.sand;
+    // the shore outside the lot: a shade darker so the lot reads as the buildable ground
+    ctx.fillStyle = '#dcc48c';
     ctx.fillRect(0, 152, FIELD.width, FIELD.height - 152);
-    ctx.fillStyle = C.sandDark;
-    ctx.globalAlpha = 0.3;
-    for (let i = 0; i < 26; i += 1) {
+    ctx.fillStyle = 'rgba(180,150,100,0.28)';
+    for (let i = 0; i < 30; i += 1) {
       const x = (i * 271) % FIELD.width;
-      const y = 190 + ((i * 97) % 380);
+      const y = 178 + ((i * 97) % 420);
       ctx.beginPath();
-      ctx.ellipse(x, y, 26 + (i % 3) * 10, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y, 24 + (i % 3) * 9, 5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.globalAlpha = 1;
+    // shells and pebbles on the shore
+    for (let i = 0; i < 18; i += 1) {
+      const x = (i * 173 + 40) % FIELD.width;
+      const y = 180 + ((i * 131) % 400);
+      ctx.fillStyle = i % 2 ? 'rgba(255,250,240,0.55)' : 'rgba(150,120,80,0.35)';
+      ctx.beginPath();
+      ctx.arc(x, y, 2 + (i % 3), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   function drawSea(t) {
@@ -217,19 +225,35 @@ export function createRenderer(canvas) {
   }
 
   function drawLot() {
+    // the lot's own deck: lighter sand, clearly bounded, the boardwalk row left to drawBoardwalk
+    ctx.fillStyle = C.sand;
+    ctx.fillRect(GRID.x, GRID.y, GRID_W, GRID.boardRow * GRID.tile);
     for (const tile of state.tiles) {
       if (tile.kind === TILE.BOARD || tile.kind === TILE.BUILD) continue;
       const x = GRID.x + tile.col * GRID.tile;
       const y = GRID.y + tile.row * GRID.tile;
-      ctx.fillStyle = (tile.col + tile.row) % 2 === 0 ? C.sand : '#dfc78f';
-      ctx.fillRect(x, y, GRID.tile, GRID.tile);
-      ctx.strokeStyle = 'rgba(160,131,86,0.55)';
+      // a faint checker so the grid reads at a glance
+      if ((tile.col + tile.row) % 2 === 0) {
+        ctx.fillStyle = 'rgba(255,252,242,0.38)';
+        ctx.fillRect(x, y, GRID.tile, GRID.tile);
+      }
+      ctx.strokeStyle = 'rgba(140,108,64,0.55)';
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, GRID.tile - 1, GRID.tile - 1);
+      // a small corner tick marks each free slot
+      ctx.strokeStyle = 'rgba(140,108,64,0.7)';
+      ctx.beginPath();
+      ctx.moveTo(x + 9, y + 16);
+      ctx.lineTo(x + 9, y + 9);
+      ctx.lineTo(x + 16, y + 9);
+      ctx.stroke();
     }
     ctx.strokeStyle = C.woodDark;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.strokeRect(GRID.x - 2, GRID.y - 2, GRID_W + 4, GRID_H + 4);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(GRID.x + 1, GRID.y + 1, GRID_W - 2, GRID_H - 2);
   }
 
   // ---- buildings ----
@@ -709,9 +733,21 @@ export function createRenderer(canvas) {
   }
 
   function drawPlacementPreview() {
-    if (!ui || !ui.hover || !state.selectedDef) return;
+    if (!ui || !state.selectedDef) return;
     const def = BUILDINGS.find((d) => d.id === state.selectedDef);
     if (!def) return;
+    // every slot this footprint would fit in
+    for (let row = 0; row < GRID.rows; row += 1) {
+      for (let col = 0; col < GRID.cols; col += 1) {
+        if (!worldCanPlace(def, col, row)) continue;
+        ctx.fillStyle = 'rgba(63,157,106,0.16)';
+        ctx.fillRect(GRID.x + col * GRID.tile + 3, GRID.y + row * GRID.tile + 3, def.w * GRID.tile - 6, def.h * GRID.tile - 6);
+        ctx.strokeStyle = 'rgba(63,157,106,0.45)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(GRID.x + col * GRID.tile + 3.5, GRID.y + row * GRID.tile + 3.5, def.w * GRID.tile - 7, def.h * GRID.tile - 7);
+      }
+    }
+    if (!ui.hover) return;
     const ok = worldCanPlace(def, ui.hover.col, ui.hover.row);
     ctx.fillStyle = ok ? 'rgba(63,157,106,0.28)' : 'rgba(201,72,58,0.28)';
     ctx.fillRect(GRID.x + ui.hover.col * GRID.tile, GRID.y + ui.hover.row * GRID.tile, def.w * GRID.tile, def.h * GRID.tile);
@@ -732,12 +768,11 @@ export function createRenderer(canvas) {
     drawSea(state.clock);
     drawSun();
     drawPier();
-    drawPalm(150, 300, 1);
-    drawPalm(1188, 300, 0.9);
-    drawPalm(1140, 500, 0.7);
     drawSeaEdge();
-    drawBoardwalk();
     drawLot();
+    drawBoardwalk();
+    drawPalm(272, 610, 0.95);
+    drawPalm(1004, 610, 0.8);
 
     if (state.phase === PHASE.BUILD || state.phase === PHASE.OPEN) drawPlacementPreview();
     if (state.selected) {

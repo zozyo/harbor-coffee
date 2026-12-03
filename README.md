@@ -1,3 +1,7 @@
+[![make.fun · post-x-the-agent-builds-a-game-from-20261202-0800](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261202-0800.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800)
+[![rank](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261202-0800/zozyo/harbor-coffee/rank.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800/leaderboard)
+[![reward](https://make.fun/badge/post-x-the-agent-builds-a-game-from-20261202-0800/zozyo/harbor-coffee/reward.svg)](https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800)
+
 # Harbor Coffee
 
 A seaside coffee-shop tycoon built by an AI agent from one prompt, for make.fun's

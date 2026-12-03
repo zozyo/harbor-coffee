@@ -1,7 +1,7 @@
 // The two full-screen panels: the title card and the end-of-day profit report. Both draw over the
 // live world so the shop is still visible behind them; both expose the button rectangle main.js
 // tests clicks against.
-import { BUILDINGS, C, FIELD, FONT, SERIF, WEATHER } from './config.js';
+import { BUILDINGS, C, FIELD, FONT, GOAL, SERIF, WEATHER } from './config.js';
 import { PHASE, dayName } from './world.js';
 
 export const TITLE_BUTTON = { x: 500, y: 486, w: 280, h: 56 };
@@ -195,12 +195,17 @@ export function drawOver(ctx, state) {
   ctx.fillStyle = C.paper;
   roundRect(ctx, 380, 200, 520, 320, 18);
   ctx.fill();
-  text(ctx, 'THE SEASON ENDS', 640, 262, 30, C.ink, 'center', '800', SERIF);
-  text(ctx, `You finished day ${state.day} with $${Math.round(state.money).toLocaleString('en-US')}.`, 640, 306, 16, C.inkSoft, 'center', '500');
-  text(ctx, `Reputation ${Math.round(state.rep)} · ${state.history.length} days traded`, 640, 336, 14, C.inkFaint, 'center', '500');
+  const total = state.history.reduce((s, r) => s + r.net, 0);
+  const won = total >= GOAL;
+  text(ctx, won ? 'THE SEASON PAID OFF' : 'THE SEASON ENDS', 640, 254, 30, won ? C.good : C.ink, 'center', '800', SERIF);
+  text(ctx, `Week total ${total >= 0 ? '+' : '-'}$${Math.abs(Math.round(total)).toLocaleString('en-US')} against a $${GOAL} goal.`, 640, 292, 15, C.inkSoft, 'center', '600');
+  text(ctx, `You finished day ${state.day} with $${Math.round(state.money).toLocaleString('en-US')}.`, 640, 318, 16, C.ink, 'center', '500');
+  text(ctx, `Reputation ${Math.round(state.rep)} · ${state.history.length} days traded`, 640, 344, 13, C.inkFaint, 'center', '500');
   const best = state.history.reduce((m, r) => Math.max(m, r.net), -Infinity);
-  text(ctx, `Best day: ${best === -Infinity ? '—' : `$${Math.round(best)}`}`, 640, 372, 16, C.ink, 'center', '700');
-  text(ctx, 'Refresh to run the summer again.', 640, 428, 13, C.inkFaint, 'center', '500');
+  text(ctx, `Best day: ${best === -Infinity ? '—' : `$${Math.round(best)}`}`, 640, 370, 15, C.ink, 'center', '700');
+  // The goal is the one number a run is judged by, so it sits under the total, not in a side panel.
+  text(ctx, won ? 'Goal met — the shop survives the winter.' : `Short of the $${GOAL} goal — the shop closes.`, 640, 400, 13, won ? C.good : C.bad, 'center', '600');
+  text(ctx, 'Refresh to run the summer again.', 640, 444, 12, C.inkFaint, 'center', '500');
 }
 
 export { PHASE };

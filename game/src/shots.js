@@ -61,6 +61,12 @@ export function stageShot(name, world, sim, hud) {
 
   if (name === 'shop') {
     state.day = 4;
+    // Three closed days behind us, so the week's goal bar has something to show.
+    state.history = [
+      { day: 1, net: 118, income: 402, expense: 284 },
+      { day: 2, net: 206, income: 518, expense: 312 },
+      { day: 3, net: 174, income: 466, expense: 292 },
+    ];
     state.dayIndex = 4;
     state.rep = 68;
     sim.beginDay();

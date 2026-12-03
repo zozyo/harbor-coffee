@@ -2,8 +2,7 @@
 // window and centred. Flat shapes and canvas text; nothing here changes the state.
 import {
   BUILDINGS, C, DAY_SECONDS, FIELD, FONT, GRID, GRID_W, HUD_H, MENU_H, MENU_Y, MONEY_ANCHOR,
-  STOCK, STOCK_PACK, WEATHER,
-} from './config.js';
+  STOCK, STOCK_PACK, WEATHER, GOAL } from './config.js';
 import { MOOD, PHASE, TILE, dayName } from './world.js';
 
 export const LAYOUT = {
@@ -753,6 +752,10 @@ export function createRenderer(canvas) {
     text(money(state.money), 60, 43, 26, C.white, 'left', '700');
 
     text(`Day ${state.day} · ${dayName(state.dayIndex)}`, 250, 30, 17, C.paper, 'left', '700');
+    // The week's goal, always visible: the run is judged on it, so the player watches it compound.
+    const sofar = state.history.reduce((a, r) => a + r.net, 0);
+    text(`GOAL $${GOAL}`, 250, 12, 10, C.inkFaint, 'left', '700');
+    text(`${sofar >= 0 ? '+' : '-'}$${Math.abs(Math.round(sofar))}`, 320, 12, 10, sofar >= GOAL ? C.green : C.paperDim, 'left', '700');
     const pct = state.phase === PHASE.OPEN ? Math.min(1, state.clock / DAY_SECONDS) : state.phase === PHASE.REPORT ? 1 : 0;
     ctx.fillStyle = 'rgba(255,255,255,0.15)';
     roundRect(250, 40, 180, 8, 4);

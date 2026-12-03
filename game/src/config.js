@@ -18,6 +18,9 @@ export const GRID_W = GRID.cols * GRID.tile;
 export const GRID_H = GRID.rows * GRID.tile;
 
 /** One trading day, in seconds of real time. */
+/** The week's profit target: the run is won when seven days of net beat it. */
+export const GOAL = 900;
+
 export const DAY_SECONDS = 60;
 
 export const START_MONEY = 520;
